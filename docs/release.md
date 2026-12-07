@@ -12,6 +12,7 @@
 | ファイル | 役割 |
 | --- | --- |
 | `.github/workflows/release.yml` | Release の公開で起動し、テスト → x64 / ARM64 の MSIX のビルドと署名 → zip をその Release に添付 |
+| `.github/workflows/pr-package.yml` | PR の作成・push で起動し、試しに入れるためのパッケージを作って PR にコメント（「PR を試す」） |
 | `tools/windows/New-ReleasePackage.ps1` | MSIX のビルド・署名と zip の作成（手元でも動く） |
 | `tools/windows/New-SigningCertificate.ps1` | 署名用の自己署名証明書を作る |
 | `tools/installer/` | zip に入れるもの（`install.cmd`、`uninstall.cmd`、`README.txt` など） |
@@ -71,9 +72,25 @@ Release を作らずに試す場合は、Actions の「Release」→「Run workf
 .\tools\windows\New-ReleasePackage.ps1 -Version 0.1.0 -CertificatePath "$env:USERPROFILE\StationCountdown-signing\signing.pfx" -CertificatePassword (Read-Host -AsSecureString)
 ```
 
+## PR を試す
+
+同じリポジトリのブランチから PR を作ったり push したりすると、Actions の「PR package」が、リリースと同じ手順（`New-ReleasePackage.ps1`）で
+署名したパッケージを作ります。数分後、PR に「確認用のパッケージ」のコメントが付きます（push のたびに同じコメントを書き換えます）。
+
+1. コメントのリンクから zip をダウンロードする（GitHub へのログインが必要。14 日で消えます）
+2. すべて展開して `install.cmd` を実行し、Command Palette で「Reload」を実行する
+3. リリース版に戻すときは、Release の zip の `install.cmd` を実行する（バージョンが下がっても入れ直せます）
+
+注意:
+
+- バージョンは csproj の `<Version>` の 4 つ目に実行番号を入れたもの（例 `0.2.0.123`）です。どのビルドが入っているかは、「駅カウントダウン」の一覧の末尾か、`install.cmd` の最後の表示でわかります
+- フォークからの PR と Dependabot の PR では作りません（Secrets の署名の証明書が渡らないため）
+- テストは CI（`ci.yml`）が行うので、このワークフローでは行いません
+
 ## バージョン
 
 - Release のタグ `v1.2.3` → MSIX のバージョン `1.2.3.0`。ビルドの間だけ `Package.appxmanifest` の Identity の Version を書き換える
+- PR の確認用パッケージは `1.2.3.{実行番号}`（`New-ReleasePackage.ps1 -Revision`）
 - 入っているバージョン（MSIX のバージョン）は、Command Palette の「駅カウントダウン」の一覧の末尾に出る（選ぶとコピーできる）
 - 更新は、利用者が新しい zip の `install.cmd` を実行するだけ（設定と時刻表は `%LOCALAPPDATA%\StationCountdown` にあり、消えない）
 

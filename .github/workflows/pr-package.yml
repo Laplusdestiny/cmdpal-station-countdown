@@ -1,0 +1,134 @@
+name: PR package
+
+# PR を作ったり push したりするたびに、試しに入れるためのパッケージ（署名した x64 / ARM64 の MSIX と install.cmd など）を作り、
+# ダウンロードのリンクとインストールの手順を PR にコメントする。コメントは 1 つだけにして、実行のたびに書き換える。
+# ビルドはリリースと同じ tools/windows/New-ReleasePackage.ps1 で行う。手順は docs/release.md。
+# テストは CI（ci.yml）が行うので、ここでは行わない。
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# 同じ PR に続けて push したときは、古い実行を取り消す
+concurrency:
+  group: pr-package-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  package:
+    # フォークからの PR と Dependabot の PR には Secrets（署名の証明書）が渡らないので作らない
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Determine version
+        id: version
+        shell: pwsh
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          # csproj の <Version>（1.2.3）の 4 つ目に実行番号を入れる（1.2.3.45）。MSIX のバージョンの各部分は 65535 まで
+          $csproj = Get-Content -Raw src/StationCountdown.Extension/StationCountdown.Extension.csproj
+          if ($csproj -notmatch '<Version>(\d+\.\d+\.\d+)</Version>') { throw 'StationCountdown.Extension.csproj に <Version>1.2.3</Version> の形のバージョンがありません' }
+          $version = $Matches[1]
+          $revision = [int]$env:RUN_NUMBER
+          if ($revision -gt 65535) { throw "実行番号（$revision）が MSIX のバージョンの上限（65535）を超えました" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "revision=$revision" >> $env:GITHUB_OUTPUT
+          "package=$version.$revision" >> $env:GITHUB_OUTPUT
+
+      - name: Prepare signing certificate
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
+        run: |
+          if (-not $env:PFX_BASE64) {
+            throw 'Secrets に SIGNING_CERT_PFX_BASE64 がありません。docs/release.md の手順で署名の証明書を登録してください。'
+          }
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\signing.pfx", [Convert]::FromBase64String($env:PFX_BASE64))
+
+      - name: Build and sign packages
+        shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          ./tools/windows/New-ReleasePackage.ps1 `
+            -Version '${{ steps.version.outputs.version }}' `
+            -Revision ${{ steps.version.outputs.revision }} `
+            -CertificatePath "$env:RUNNER_TEMP\signing.pfx" `
+            -CertificatePassword (ConvertTo-SecureString $env:PFX_PASSWORD.Trim() -AsPlainText -Force) `
+            -OutputDir "$env:GITHUB_WORKSPACE\out\release"
+
+      - name: Remove signing certificate
+        if: always()
+        shell: pwsh
+        run: Remove-Item "$env:RUNNER_TEMP\signing.pfx" -Force -ErrorAction SilentlyContinue
+
+      # 展開前のフォルダーの中身をアップロードする。ダウンロードした zip を展開すると、install.cmd がすぐ見える
+      - uses: actions/upload-artifact@v6
+        id: upload
+        with:
+          name: StationCountdown-pr${{ github.event.pull_request.number }}-${{ steps.version.outputs.package }}
+          path: out/release/StationCountdown-${{ steps.version.outputs.version }}/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Comment on the pull request
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PACKAGE_VERSION: ${{ steps.version.outputs.package }}
+          ARTIFACT_NAME: StationCountdown-pr${{ github.event.pull_request.number }}-${{ steps.version.outputs.package }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          $PSNativeCommandArgumentPassing = 'Standard'  # jq の式の中の " を gh にそのまま渡す
+          $marker = '<!-- station-countdown:pr-package -->'
+          $shortSha = $env:HEAD_SHA.Substring(0, 7)
+          $body = @(
+            $marker
+            '### 確認用のパッケージ'
+            ''
+            "この PR（$shortSha）からビルドした、試しに入れるためのパッケージです。バージョンは ``$env:PACKAGE_VERSION`` です。"
+            ''
+            "**[$env:ARTIFACT_NAME をダウンロード]($env:ARTIFACT_URL)**（GitHub へのログインが必要です。14 日で消えます）"
+            ''
+            '入れ方:'
+            ''
+            '1. ダウンロードした zip をすべて展開する'
+            '2. `install.cmd` をダブルクリックする（初回だけ、署名の証明書を信頼するために管理者の確認が出ます）'
+            '3. Command Palette で「Reload」（拡張機能の再読み込み）を実行する'
+            ''
+            'リリース版に戻すときは、Release の zip の `install.cmd` を実行します（バージョンが下がっても入れ直せます）。設定と時刻表は残ります。'
+            ''
+            "[ビルドのログ]($env:RUN_URL)"
+          ) -join "`n"
+          $file = Join-Path $env:RUNNER_TEMP 'pr-package-comment.md'
+          [IO.File]::WriteAllText($file, $body, [Text.UTF8Encoding]::new($false))
+
+          # 目印のコメントがあれば書き換え、なければ作る
+          $repo = $env:GITHUB_REPOSITORY
+          # 出力はいったん全部受け取る（パイプで Select-Object -First 1 に渡すと gh が途中で止められ、$LASTEXITCODE が入らない）
+          $ids = @(gh api "repos/$repo/issues/$env:PR_NUMBER/comments" --paginate `
+            --jq ".[] | select(.user.login == `"github-actions[bot]`" and (.body | startswith(`"$marker`"))) | .id")
+          if ($LASTEXITCODE -ne 0) { throw "PR のコメントを読めませんでした（exit $LASTEXITCODE）" }
+          $id = $ids | Select-Object -First 1
+          if ($id) {
+            gh api --method PATCH "repos/$repo/issues/comments/$id" -F "body=@$file" --silent
+          } else {
+            gh api --method POST "repos/$repo/issues/$env:PR_NUMBER/comments" -F "body=@$file" --silent
+          }
+          if ($LASTEXITCODE -ne 0) { throw "PR にコメントできませんでした（exit $LASTEXITCODE）" }

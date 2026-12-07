@@ -11,7 +11,11 @@
       StationCountdown-{Version}.zip.sha256 zip の SHA-256
 
 .PARAMETER Version
-    1.2.3 の形。MSIX のバージョンは 1.2.3.0 になる。
+    1.2.3 の形。MSIX のバージョンは 1.2.3.0 になる（-Revision を指定すると 4 つ目がその値になる）。
+
+.PARAMETER Revision
+    MSIX のバージョンの 4 つ目（0〜65535、既定 0）。PR の確認用パッケージ（.github/workflows/pr-package.yml）で、
+    実行番号を入れてビルドを見分けるために使う。ファイル名とフォルダー名には入れない。
 
 .PARAMETER CertificatePath
     署名に使う証明書（.pfx）。Subject は Package.appxmanifest の Publisher（CN=Laplusdestiny）と同じであること。
@@ -24,6 +28,9 @@ param(
     [Parameter(Mandatory)]
     [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string] $Version,
+
+    [ValidateRange(0, 65535)]
+    [int] $Revision = 0,
 
     [Parameter(Mandatory)]
     [string] $CertificatePath,
@@ -39,7 +46,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
 
-$packageVersion = "$Version.0"
+$packageVersion = "$Version.$Revision"
 $password = [System.Net.NetworkCredential]::new('', $CertificatePassword).Password
 
 # 証明書の確認（Publisher との一致）。公開用の .cer もここから書き出す。
