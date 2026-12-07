@@ -30,12 +30,17 @@ public static class DockLabelSamples
         return new BandText(Widest(texts.Select(t => t.Title)), Widest(texts.Select(t => t.Subtitle)));
     }
 
-    /// <summary>見かけの幅。全角（漢字・かな・全角記号など）を 2、それ以外を 1 と数える。</summary>
-    public static int EstimateWidth(string text) => text.Sum(c => IsWide(c) ? 2 : 1);
+    /// <summary>
+    /// 見かけの幅（1/4 em 単位）。全角（漢字・かな・全角記号など）を 4、数字・英字などを 2、空白・コロン・ピリオドなどの細い文字を 1 と数える。
+    /// 空白やコロンを多く含む表示（「12:30発 ／ 次 12:40 普通」など）を広く見積もりすぎないようにする。
+    /// </summary>
+    public static int EstimateWidth(string text) => text.Sum(c => IsWide(c) ? 4 : IsNarrow(c) ? 1 : 2);
 
     // 同じ幅なら先の候補を残す。
     private static string Widest(IEnumerable<string> texts)
         => texts.Aggregate("", (best, t) => EstimateWidth(t) > EstimateWidth(best) ? t : best);
+
+    private static bool IsNarrow(char c) => c is ' ' or ':' or '.' or ',' or ';' or '\'' or '!' or '|' or 'i' or 'l' or 'I' or 'j';
 
     private static bool IsWide(char c)
         => c is (>= 'ᄀ' and <= 'ᅟ') or (>= '⺀' and <= '꓏') or (>= '가' and <= '힣')
