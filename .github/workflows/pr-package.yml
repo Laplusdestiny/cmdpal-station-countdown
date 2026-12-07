@@ -121,10 +121,11 @@ jobs:
 
           # 目印のコメントがあれば書き換え、なければ作る
           $repo = $env:GITHUB_REPOSITORY
-          $id = gh api "repos/$repo/issues/$env:PR_NUMBER/comments" --paginate `
-            --jq ".[] | select(.user.login == `"github-actions[bot]`" and (.body | startswith(`"$marker`"))) | .id" |
-            Select-Object -First 1
+          # 出力はいったん全部受け取る（パイプで Select-Object -First 1 に渡すと gh が途中で止められ、$LASTEXITCODE が入らない）
+          $ids = @(gh api "repos/$repo/issues/$env:PR_NUMBER/comments" --paginate `
+            --jq ".[] | select(.user.login == `"github-actions[bot]`" and (.body | startswith(`"$marker`"))) | .id")
           if ($LASTEXITCODE -ne 0) { throw "PR のコメントを読めませんでした（exit $LASTEXITCODE）" }
+          $id = $ids | Select-Object -First 1
           if ($id) {
             gh api --method PATCH "repos/$repo/issues/comments/$id" -F "body=@$file" --silent
           } else {
