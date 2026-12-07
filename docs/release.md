@@ -74,6 +74,7 @@ Release を作らずに試す場合は、Actions の「Release」→「Run workf
 ## バージョン
 
 - Release のタグ `v1.2.3` → MSIX のバージョン `1.2.3.0`。ビルドの間だけ `Package.appxmanifest` の Identity の Version を書き換える
+- 入っているバージョン（MSIX のバージョン）は、Command Palette の「駅カウントダウン」の一覧の末尾に出る（選ぶとコピーできる）
 - 更新は、利用者が新しい zip の `install.cmd` を実行するだけ（設定と時刻表は `%LOCALAPPDATA%\StationCountdown` にあり、消えない）
 
 ## 証明書の期限と作り直し
