@@ -22,6 +22,11 @@
 
     <PublishProfile>win-$(Platform).pubxml</PublishProfile>
     <EnableMsixTooling>true</EnableMsixTooling>
+    <!--
+      APPX1707: SDK の Microsoft.CommandPalette.Extensions.winmd に実装の dll がないという警告。
+      この拡張機能はインターフェイスを別プロセス（COM の ExeServer）で実装するので、winmd の登録情報は要らない。
+    -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);APPX1707</MSBuildWarningsAsMessages>
 
     <!-- テンプレートの Directory.Build.props から -->
     <Platforms>x64;ARM64</Platforms>
