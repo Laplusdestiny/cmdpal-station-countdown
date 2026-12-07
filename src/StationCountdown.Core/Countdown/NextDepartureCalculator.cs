@@ -73,7 +73,7 @@ public static class NextDepartureCalculator
            && ComputeList(now, ctx with { Station = ctx.Station with { TrainTypes = [] } }, limit).Count > 0;
 
     /// <summary>表示する種別の電車だけを残す。<see cref="StationConfig.TrainTypes"/> が空なら、そのまま返す。</summary>
-    private static IReadOnlyList<Departure> Filter(IReadOnlyList<Departure> departures, StationConfig station)
+    internal static IReadOnlyList<Departure> Filter(IReadOnlyList<Departure> departures, StationConfig station)
         => station.TrainTypes.Count == 0
             ? departures
             : departures.Where(d => station.TrainTypes.Contains(d.TrainType, StringComparer.Ordinal)).ToList();
