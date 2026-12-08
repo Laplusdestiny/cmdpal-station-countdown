@@ -243,6 +243,7 @@ services:
 | 取得に失敗し、前回のデータで表示中 | 通常と同じ | 通常の Subtitle の末尾に ` ／ 取得失敗` を付ける |
 
 - 時刻表の 24 時以降の時刻は、表示するときに 0 時台に戻す（`24:10` は `0:10` と表示）。
+- ラベルの幅は、駅ごとにバンドに出うる一番長い Title・Subtitle に合わせて固定する（#18、`docs/superpowers/specs/2026-12-07-dock-label-width-design.md`）。`DepartureBand` の拡張属性 `Microsoft.CommandPalette.Dock.TitleWidth` / `SubtitleWidth` に `"text:" + 見本` を書く。PowerToys 0.101 以前は属性を無視し、既定の 100 DIP で省略する。
 - アイコンは Segoe Fluent Icons の電車のグリフにする。
 - 右クリックのメニュー（`MoreCommands`）は「時刻表を再取得」（`hankyu` 型のみ）、「駅を編集」、「設定フォルダを開く」の 3 つ。
 

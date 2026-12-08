@@ -16,6 +16,7 @@ internal sealed class StationActions
     private const string FolderGlyph = "";   // FolderOpen
     private const string LogGlyph = "";      // ReportDocument
     private const string CopyGlyph = "\uE8C8";   // Copy
+    private const string InfoGlyph = "\uE946";   // Info
 
     // 駅を指定しない版。駅を追加する前でも使えるように、駅一覧の末尾に置く（中身は変わらないので 1 回だけ作る）。
     private static readonly string GenericAiPrompt = AiTimetablePrompt.Build(null);
@@ -85,6 +86,12 @@ internal sealed class StationActions
             Title = "ログフォルダを開く",
             Subtitle = AppPaths.LogsDir,
             Icon = new IconInfo(LogGlyph),
+        },
+        new ListItem(new CopyTextCommand(AppVersion.Text) { Name = "コピー" })
+        {
+            Title = $"バージョン {AppVersion.Text}",
+            Subtitle = "選ぶとバージョンをコピーします",
+            Icon = new IconInfo(InfoGlyph),
         },
     ];
 

@@ -83,7 +83,7 @@ Release を作らずに試す場合は、Actions の「Release」→「Run workf
 
 注意:
 
-- バージョンは csproj の `<Version>` の 4 つ目に実行番号を入れたもの（例 `0.2.0.123`）です。どのビルドが入っているかは `install.cmd` の最後の表示でわかります
+- バージョンは csproj の `<Version>` の 4 つ目に実行番号を入れたもの（例 `0.2.0.123`）です。どのビルドが入っているかは、「駅カウントダウン」の一覧の末尾か、`install.cmd` の最後の表示でわかります
 - フォークからの PR と Dependabot の PR では作りません（Secrets の署名の証明書が渡らないため）
 - テストは CI（`ci.yml`）が行うので、このワークフローでは行いません
 
@@ -91,6 +91,7 @@ Release を作らずに試す場合は、Actions の「Release」→「Run workf
 
 - Release のタグ `v1.2.3` → MSIX のバージョン `1.2.3.0`。ビルドの間だけ `Package.appxmanifest` の Identity の Version を書き換える
 - PR の確認用パッケージは `1.2.3.{実行番号}`（`New-ReleasePackage.ps1 -Revision`）
+- 入っているバージョン（MSIX のバージョン）は、Command Palette の「駅カウントダウン」の一覧の末尾に出る（選ぶとコピーできる）
 - 更新は、利用者が新しい zip の `install.cmd` を実行するだけ（設定と時刻表は `%LOCALAPPDATA%\StationCountdown` にあり、消えない）
 
 ## 証明書の期限と作り直し
