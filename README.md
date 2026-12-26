@@ -86,6 +86,13 @@ stations:
     walkMinutes: 10
     source:
       type: file             # timetables/kakuu-minami.yaml を読む
+switchBands:                 # 時間帯で駅・方面を切り替えるバンド（省略可）。駅ごとのバンドのあとに並ぶ
+  - id: commute              # 駅の id と同じ形
+    name: 通勤               # どれにも当てはまらず otherwise もないときに出る名前
+    rules:                   # 上から順に見て、最初に当てはまった駅を出す
+      - { days: [weekday], from: "05:00", to: "11:00", station: kakuu-kita }
+      - { days: [weekday], from: "16:00", to: "23:30", station: kakuu-minami }
+    otherwise: kakuu-kita    # どれにも当てはまらないとき（省略すると「表示する駅なし」）
 dayTypeOverrides:            # 特定の日のダイヤを上書きする（年末年始など）
   - { date: 2026-12-31, dayType: saturdayHoliday }
 ```
@@ -106,6 +113,7 @@ services:
 ```
 
 - 営業日の区切りは 3:00 です。ダイヤの種別は、上書き → 日曜・祝日 → 土曜 → 平日の順に決まります
+- 切り替えのバンド（`switchBands`）: `days` は `weekday`（平日）・`saturday`（土曜）・`holiday`（日曜・祝日）で、省略すると毎日です。時刻は日本時間で、`from` から `to` の直前までです。`from` が `to` より後なら日付をまたぎ（例 `"22:00"`〜`"02:00"`）、0 時を過ぎた部分は始まった日の曜日で判定します。切り替えのバンドで使っている駅は、フォームから削除できません
 - `stations.yaml` に誤りがあっても、最後に正しく読めた設定で動き続け、「駅カウントダウン」の先頭に行番号付きでエラーを出します
 - フォームで保存すると、`stations.yaml` 内のコメントは消えます（直前の内容は `stations.yaml.bak` に残ります）
 

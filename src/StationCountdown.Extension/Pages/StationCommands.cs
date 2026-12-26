@@ -1,6 +1,7 @@
 using Microsoft.CommandPalette.Extensions;
 using Microsoft.CommandPalette.Extensions.Toolkit;
 using StationCountdown.Core.Model;
+using StationCountdown.Core.Switching;
 using StationCountdown.Extension.Services;
 
 namespace StationCountdown.Extension.Pages;
@@ -20,7 +21,24 @@ internal sealed partial class DeleteStationCommand : InvokableCommand
         Icon = new IconInfo("");   // Delete
     }
 
-    public override ICommandResult Invoke() => CommandResult.Confirm(new ConfirmationArgs
+    public override ICommandResult Invoke()
+    {
+        // 切り替えのバンド（#7）が使っている駅を消すと、stations.yaml が「ない駅を指すルール」で読めなくなるので、先に止める。
+        var usedBy = SwitchBandResolver.UsedBy(_store.Current, _station.Id);
+        if (usedBy.Count > 0)
+        {
+            var names = string.Concat(usedBy.Select(n => $"「{n}」"));
+            return CommandResult.ShowToast(new ToastArgs
+            {
+                Message = $"切り替えのバンド{names}で使っているので削除できません。先に stations.yaml の switchBands を直してください。",
+                Result = CommandResult.KeepOpen(),
+            });
+        }
+
+        return Confirm();
+    }
+
+    private CommandResult Confirm() => CommandResult.Confirm(new ConfirmationArgs
     {
         Title = "駅を削除",
         Description = $"「{_station.Name} {_station.DirectionLabel}」を削除しますか？ 時刻表ファイルは残ります。",

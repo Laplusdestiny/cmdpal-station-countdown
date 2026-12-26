@@ -29,7 +29,7 @@ internal sealed partial class StationsPage : ListPage
         Id = "com.laplusdestiny.stationcountdown.stations";
         Title = "駅カウントダウン";
         Name = "開く";
-        Icon = new IconInfo(DepartureBand.TrainGlyph);
+        Icon = new IconInfo(DockBandItem.TrainGlyph);
         PlaceholderText = "駅を探す";
 
         _store.Changed += () => RaiseItemsChanged();
@@ -86,7 +86,7 @@ internal sealed partial class StationsPage : ListPage
             {
                 Title = $"{station.Name} {station.DirectionLabel}",
                 Subtitle = StationContext.FormatBand(station, _store, _holidays, now).Title,
-                Icon = new IconInfo(DepartureBand.TrainGlyph),
+                Icon = new IconInfo(DockBandItem.TrainGlyph),
                 MoreCommands = _actions.ForStation(station),
             });
         }
