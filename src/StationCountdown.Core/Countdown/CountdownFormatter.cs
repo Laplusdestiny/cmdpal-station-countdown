@@ -39,6 +39,9 @@ public static class CountdownFormatter
         return fetchFailed ? text with { Subtitle = text.Subtitle + Separator + FetchFailedMarker } : text;
     }
 
+    /// <summary>切り替えのバンド（#7）で、どのルールにも当てはまらず <c>otherwise</c> もないとき。</summary>
+    public static BandText NoActiveStation(SwitchBandConfig band) => new("表示する駅なし", band.Name);
+
     public static BandText FormatListEntry(ListEntry entry)
     {
         var d = entry.Departure;

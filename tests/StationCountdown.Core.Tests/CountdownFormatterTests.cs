@@ -92,4 +92,9 @@ public class CountdownFormatterTests
     [Fact]
     public void Next_day_separator_title()
         => Assert.Equal("翌日", CountdownFormatter.NextDaySeparatorTitle);
+
+    [Fact]
+    public void NoActiveStation_shows_band_name()
+        => Assert.Equal(new BandText("表示する駅なし", "通勤"),
+            CountdownFormatter.NoActiveStation(new SwitchBandConfig("commute", "通勤", [], null)));
 }
