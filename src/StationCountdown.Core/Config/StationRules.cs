@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
+using StationCountdown.Core.Model;
 
 namespace StationCountdown.Core.Config;
 
@@ -53,4 +55,58 @@ internal static partial class StationRules
             return $"stationPageUrl は {HankyuUrlPrefix} で始まる URL にしてください: {url}";
         return null;
     }
+
+    // ---- 切り替えのバンド（#7） ----
+
+    [GeneratedRegex("^([01][0-9]|2[0-3]):[0-5][0-9]$", RegexOptions.CultureInvariant)]
+    private static partial Regex TimePattern();
+
+    private static readonly (string Name, SwitchDays Day)[] SwitchDayNames =
+        [("weekday", SwitchDays.Weekday), ("saturday", SwitchDays.Saturday), ("holiday", SwitchDays.Holiday)];
+
+    public const string EmptySwitchDays = "days が空です。省略すると毎日になります。";
+    public const string EmptySwitchRules = "rules が空です。";
+
+    public static bool TryParseSwitchDay(string value, out SwitchDays day)
+    {
+        foreach (var (name, d) in SwitchDayNames)
+        {
+            if (name == value)
+            {
+                day = d;
+                return true;
+            }
+        }
+        day = SwitchDays.None;
+        return false;
+    }
+
+    /// <summary><paramref name="days"/> に含まれる曜日の名前（weekday → saturday → holiday の順）。</summary>
+    public static IEnumerable<string> SwitchDayNamesOf(SwitchDays days)
+        => SwitchDayNames.Where(x => (days & x.Day) != 0).Select(x => x.Name);
+
+    public static string BadSwitchDay(string value)
+        => $"days は {string.Join(" / ", SwitchDayNames.Select(x => x.Name))} のいずれかにしてください: {value}";
+
+    public static string DuplicateSwitchDay(string value) => $"days に同じ値が複数あります: {value}";
+
+    public static bool TryParseTime(string value, out TimeOnly time)
+    {
+        time = default;
+        return TimePattern().IsMatch(value)
+               && TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
+    }
+
+    public static string FormatTime(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    public static string BadTime(string key, string value) => $"{key} は 05:00 の形（00:00〜23:59）で書いてください: {value}";
+
+    public static string? CheckFromTo(TimeOnly from, TimeOnly to)
+        => from == to ? $"from と to が同じ時刻です: {FormatTime(from)}" : null;
+
+    public static string MissingRuleStation(string id) => $"rules の station（{id}）が stations にありません。";
+
+    public static string MissingOtherwiseStation(string id) => $"otherwise（{id}）が stations にありません。";
+
+    public static string DuplicateSwitchBandId(string id) => $"switchBands の id が重複しています: {id}";
 }

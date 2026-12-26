@@ -55,6 +55,8 @@ internal sealed partial class StationStore : IDisposable
 
     public StationConfig? FindStation(string id) => Current.Stations.FirstOrDefault(s => s.Id == id);
 
+    public SwitchBandConfig? FindSwitchBand(string id) => Current.SwitchBands.FirstOrDefault(b => b.Id == id);
+
     public Timetable? GetTimetable(string id)
     {
         lock (_gate)

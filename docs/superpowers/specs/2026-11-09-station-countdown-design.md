@@ -32,7 +32,7 @@ PowerToys Command Palette の Dock に、登録した駅・方面ごとに「**�
 | #4 | 一般公開（ギャラリー / WinGet / Store） |
 | #5 | 運行情報（遅延・見合わせ）の表示 |
 | #6 | Dock ラベルの等幅数字・幅固定 API の採用 |
-| #7 | 時間帯で駅・方面を切り替えるバンド |
+| #7 | 時間帯で駅・方面を切り替えるバンド（対応済み、§6.1） |
 | #8 | Dock から直接フライアウトで一覧を表示 |
 
 あわせて、リアルタイムの遅延情報、乗り換え検索、秒単位のカウントダウンも MVP の範囲外とする。
@@ -127,6 +127,13 @@ stations:
     walkMinutes: 10
     source:
       type: file
+switchBands:                 # 時間帯で駅・方面を切り替えるバンド（#7）。省略可
+  - id: commute
+    name: 通勤
+    rules:
+      - { days: [weekday], from: "05:00", to: "11:00", station: tokyu-miyamaedaira-shibuya }
+      - { days: [weekday], from: "16:00", to: "23:30", station: hankyu-umeda-takarazuka }
+    otherwise: tokyu-miyamaedaira-shibuya
 dayTypeOverrides:
   - { date: 2026-12-31, dayType: saturdayHoliday }
 ```
@@ -141,6 +148,11 @@ dayTypeOverrides:
 | `walkMinutes` | 0〜120 の整数 |
 | `trainTypes` | 省略可（#13）。表示する種別のリストで、書いた種別の電車だけを表示する（許可リスト、完全一致）。省略または空ならすべて表示。要素は空・空白（全角を含む）・カンマを含めない。重複不可 |
 | `source.type` | `hankyu` または `file`。`hankyu` の場合は `stationPageUrl`・`line`・`direction` が必須で、URL は `https://www.hankyu.co.jp/` で始まること |
+| `switchBands[].id` | 駅の `id` と同じ形。`switchBands` の中で重複不可（駅の `id` と同じでもよい）。バンドの Command ID は `com.laplusdestiny.stationcountdown.switch.{id}` |
+| `switchBands[].name` | 空文字は不可 |
+| `switchBands[].rules` | 1 つ以上。各ルールの `station` と、`otherwise`（省略可）は `stations` にある `id` |
+| `switchBands[].rules[].days` | 省略可（省略すると毎日）。`weekday` / `saturday` / `holiday` のリストで、空・重複は不可 |
+| `switchBands[].rules[].from` / `to` | `HH:MM`（00:00〜23:59）。同じ時刻は不可 |
 | `dayTypeOverrides[].dayType` | §4.3 に挙げた 4 種類のいずれか |
 | `settings.*` | §6.3 の範囲内であること。省略可 |
 
@@ -246,6 +258,17 @@ services:
 - ラベルの幅は、駅ごとにバンドに出うる一番長い Title・Subtitle に合わせて固定する（#18、`docs/superpowers/specs/2026-12-07-dock-label-width-design.md`）。`DepartureBand` の拡張属性 `Microsoft.CommandPalette.Dock.TitleWidth` / `SubtitleWidth` に `"text:" + 見本` を書く。PowerToys 0.101 以前は属性を無視し、既定の 100 DIP で省略する。
 - アイコンは Segoe Fluent Icons の電車のグリフにする。
 - 右クリックのメニュー（`MoreCommands`）は「時刻表を再取得」（`hankyu` 型のみ）、「駅を編集」、「設定フォルダを開く」の 3 つ。
+
+切り替えのバンド（#7、`docs/superpowers/specs/2026-12-26-switch-bands-design.md`）:
+
+- `switchBands` の 1 つごとに 1 つのバンドにし、駅ごとのバンドのあとに並べる。中身は `SwitchBand`（`DepartureBand` と同じ基底の `DockBandItem`）。
+- 毎分の更新で、ルールを上から順に見て、最初に当てはまった駅を決める（なければ `otherwise`）。表示は、その駅の駅のバンドと同じ。
+  - 時刻は JST。`from` から `to` の直前まで。`from` が `to` より後なら日付をまたぎ、0 時を過ぎた部分は始まった日の曜日で判定する（時刻表の営業日の区切りは使わない）。
+  - 曜日は暦の日付で決める。日曜・祝日は `holiday`。`dayTypeOverrides` の日は上書きの種別に従い、`saturdayHoliday` は `saturday` と `holiday` の両方に当てはまる。
+- 当てはまる駅がないときは、Title `表示する駅なし`、Subtitle `{name}`。
+- クリックすると、そのとき出している駅の発車一覧が開く。右クリックのメニューは、出している駅のものに入れ替える。
+- ラベルの幅は、出しうる駅すべての見本と `表示する駅なし` のうち、一番長いものに合わせる。
+- 切り替えのバンドが使っている駅は、フォームから削除できない（理由をトーストで出す）。
 
 ### 6.2 Command Palette 内のページ
 

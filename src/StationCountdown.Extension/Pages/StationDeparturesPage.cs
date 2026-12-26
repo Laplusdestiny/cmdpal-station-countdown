@@ -13,29 +13,48 @@ namespace StationCountdown.Extension.Pages;
 /// </summary>
 internal sealed partial class StationDeparturesPage : ListPage
 {
-    private readonly string _stationId;
+    private readonly Func<StationConfig?> _resolve;
+    private readonly (string Title, string Subtitle) _noStation;
     private readonly StationStore _store;
     private readonly HolidayService _holidays;
     private readonly TimeProvider _time;
 
     public StationDeparturesPage(string stationId, StationStore store, HolidayService holidays, TimeProvider time)
+        : this(StationConfig.BandCommandIdPrefix + stationId + ".departures", () => store.FindStation(stationId),
+            ("駅が見つかりません", $"stations.yaml に {stationId} がありません。"), store, holidays, time)
     {
-        _stationId = stationId;
+        Title = store.FindStation(stationId) is { } s ? $"{s.Name} {s.DirectionLabel}" : stationId;
+    }
+
+    private StationDeparturesPage(
+        string id, Func<StationConfig?> resolve, (string Title, string Subtitle) noStation,
+        StationStore store, HolidayService holidays, TimeProvider time)
+    {
+        _resolve = resolve;
+        _noStation = noStation;
         _store = store;
         _holidays = holidays;
         _time = time;
 
-        Id = StationConfig.BandCommandIdPrefix + stationId + ".departures";
+        Id = id;
         Name = "発車一覧を開く";
-        Icon = new IconInfo(DepartureBand.TrainGlyph);
-        Title = store.FindStation(stationId) is { } s ? $"{s.Name} {s.DirectionLabel}" : stationId;
+        Icon = new IconInfo(DockBandItem.TrainGlyph);
     }
+
+    /// <summary>切り替えのバンド（#7）の発車一覧。開いたときに出している駅の一覧を出す。</summary>
+    public static StationDeparturesPage ForSwitchBand(string switchBandId, StationStore store, HolidayService holidays, TimeProvider time)
+        => new(SwitchBandConfig.BandCommandIdPrefix + switchBandId + ".departures",
+            () => store.FindSwitchBand(switchBandId) is { } band ? StationContext.ActiveStation(band, store, holidays, time.GetUtcNow()) : null,
+            ("表示する駅なし", "今の時間帯に当てはまる駅がありません。"), store, holidays, time)
+        {
+            Title = store.FindSwitchBand(switchBandId)?.Name ?? switchBandId,
+        };
 
     public override IListItem[] GetItems()
     {
-        var station = _store.FindStation(_stationId);
+        var station = _resolve();
         if (station is null)
-            return [Message("駅が見つかりません", $"stations.yaml に {_stationId} がありません。")];
+            return [Message(_noStation.Title, _noStation.Subtitle)];
 
         Title = $"{station.Name} {station.DirectionLabel}";
 
@@ -72,7 +91,7 @@ internal sealed partial class StationDeparturesPage : ListPage
                 Title = text.Title,
                 Subtitle = text.Subtitle,
                 // 間に合わない電車はアイコンを外して目立たなくし、タグで示す。
-                Icon = catchable ? new IconInfo(DepartureBand.TrainGlyph) : new IconInfo(string.Empty),
+                Icon = catchable ? new IconInfo(DockBandItem.TrainGlyph) : new IconInfo(string.Empty),
                 Tags = catchable ? [] : [new Tag("間に合わない")],
             });
         }

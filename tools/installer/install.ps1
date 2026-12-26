@@ -65,7 +65,8 @@ Add-AppxPackage -Path $msix.FullName -ForceApplicationShutdown -ForceUpdateFromA
 
 $installed = Get-AppxPackage -Name $PackageName
 Write-Host ''
-Write-Host "インストールしました: $($installed.Name) $($installed.Version)"
+# 表には 3 つ目まで出す（4 つ目は PR の確認用パッケージの実行番号で、MSIX の中だけで使う）
+Write-Host "インストールしました: $($installed.Name) $(([version]$installed.Version).ToString(3))"
 Write-Host '次の手順:'
 Write-Host '  1. Command Palette を開き、「Reload」（拡張機能の再読み込み）を実行する'
 Write-Host '  2. 「駅カウントダウン」→「＋ 阪急の駅を追加」などで駅を追加する'

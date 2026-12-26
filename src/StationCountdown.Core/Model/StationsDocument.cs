@@ -14,6 +14,9 @@ public sealed record StationsDocument(
 {
     public static StationsDocument Empty { get; } = new(new GlobalSettings(), [], []);
 
+    /// <summary>時間帯で駅・方面を切り替えるバンド（#7）。駅の編集（<c>with</c>）ではそのまま引き継がれる。</summary>
+    public IReadOnlyList<SwitchBandConfig> SwitchBands { get; init; } = [];
+
     public StationsDocument WithStationAdded(StationConfig station) => this with { Stations = [.. Stations, station] };
 
     /// <summary>同じ ID の駅を、同じ位置で置き換える。</summary>

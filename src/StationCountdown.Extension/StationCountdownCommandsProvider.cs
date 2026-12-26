@@ -32,14 +32,14 @@ public sealed partial class StationCountdownCommandsProvider : CommandProvider
 
     private readonly Lock _bandsGate = new();
     private ICommandItem[] _bands = [];
-    private DepartureBand[] _bandItems = [];
+    private DockBandItem[] _bandItems = [];
     private string _bandsKey = "";
 
     public StationCountdownCommandsProvider()
     {
         Id = ProviderId;
         DisplayName = "Station Countdown";
-        Icon = new IconInfo(DepartureBand.TrainGlyph);
+        Icon = new IconInfo(DockBandItem.TrainGlyph);
 
         _tick = new TickService(_time);
         _holidays.LoadLocal();
@@ -93,39 +93,50 @@ public sealed partial class StationCountdownCommandsProvider : CommandProvider
     private void OnDataChanged() => RebuildBands(force: false);
 
     /// <summary>
-    /// 駅の顔ぶれ（ID・表示名・方面）が変わったときだけバンドを作り直し、Command Palette に知らせる。
-    /// 変わっていなければ、今のバンドの表示を更新するだけにする（ピン留めや表示中の状態を保つため）。
+    /// 駅の顔ぶれ（ID・表示名・方面）か、切り替えのバンド（#7）の顔ぶれ（ID・名前）が変わったときだけバンドを作り直し、
+    /// Command Palette に知らせる。変わっていなければ、今のバンドの表示を更新するだけにする（ピン留めや表示中の状態を保つため）。
+    /// 切り替えのルールだけが変わったときは作り直さず、更新で新しいルールに従う。
     /// </summary>
     private void RebuildBands(bool force)
     {
-        var stations = _store.Current.Stations;
-        var key = string.Join('\n', stations.Select(s => $"{s.Id}\t{s.Name}\t{s.DirectionLabel}"));
+        var doc = _store.Current;
+        var key = string.Join('\n',
+            doc.Stations.Select(s => $"{s.Id}\t{s.Name}\t{s.DirectionLabel}")
+                .Concat(doc.SwitchBands.Select(b => $"switch\t{b.Id}\t{b.Name}")));
 
-        DepartureBand[] toRefresh;
-        DepartureBand[] removed = [];
+        DockBandItem[] toRefresh;
+        DockBandItem[] removed = [];
         var rebuilt = false;
         lock (_bandsGate)
         {
             if (force || key != _bandsKey)
             {
                 removed = _bandItems;
-                var items = stations.Select(s => new DepartureBand(s.Id, _store, _holidays, _time, _actions)).ToArray();
-                _bands = stations.Zip(items, (station, band) => (ICommandItem)new OnLoadBandItem(
-                    [band],
-                    station.BandCommandId,
-                    $"{station.Name} {station.DirectionLabel}",
+
+                // 駅ごとのバンドのあとに、切り替えのバンドを switchBands の順で並べる。
+                var bands = doc.Stations
+                    .Select(s => (Id: s.BandCommandId, Title: $"{s.Name} {s.DirectionLabel}",
+                        Item: (DockBandItem)new DepartureBand(s.Id, _store, _holidays, _time, _actions)))
+                    .Concat(doc.SwitchBands.Select(b => (Id: b.BandCommandId, Title: b.Name,
+                        Item: (DockBandItem)new SwitchBand(b.Id, _store, _holidays, _time, _actions))))
+                    .ToArray();
+
+                _bands = bands.Select(b => (ICommandItem)new OnLoadBandItem(
+                    [b.Item],
+                    b.Id,
+                    b.Title,
                     onLoaded: () =>
                     {
-                        Log.Info("band loaded: " + station.BandCommandId);
-                        _tick.Subscribe(band, band.Refresh);
-                        band.Refresh();
+                        Log.Info("band loaded: " + b.Id);
+                        _tick.Subscribe(b.Item, b.Item.Refresh);
+                        b.Item.Refresh();
                     },
                     onUnloaded: () =>
                     {
-                        Log.Info("band unloaded: " + station.BandCommandId);
-                        _tick.Unsubscribe(band);
+                        Log.Info("band unloaded: " + b.Id);
+                        _tick.Unsubscribe(b.Item);
                     })).ToArray();
-                _bandItems = items;
+                _bandItems = bands.Select(b => b.Item).ToArray();
                 _bandsKey = key;
                 rebuilt = true;
             }

@@ -60,4 +60,23 @@ public class DockLabelSamplesTests
 
         Assert.Equal("架空北架空北 架空北方面", DockLabelSamples.Longest(station, table, fetchFailed: false).Subtitle);
     }
+
+    [Fact]
+    public void LongestOf_picks_title_and_subtitle_separately()
+    {
+        var samples = DockLabelSamples.LongestOf(
+        [
+            new BandText("あと3分 12:30発", "北駅 北方面"),
+            new BandText("表示する駅なし", "とても長い駅名 南方面"),
+        ]);
+
+        Assert.Equal(new BandText("あと3分 12:30発", "とても長い駅名 南方面"), samples);
+    }
+
+    [Fact]
+    public void LongestOf_keeps_first_on_tie()
+        => Assert.Equal(new BandText("北駅", "北方面"), DockLabelSamples.LongestOf([new BandText("北駅", "北方面"), new BandText("南駅", "南方面")]));
+
+    [Fact]
+    public void LongestOf_empty() => Assert.Equal(new BandText("", ""), DockLabelSamples.LongestOf([]));
 }

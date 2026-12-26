@@ -26,8 +26,17 @@ public static class DockLabelSamples
                 candidates.Add(new BandState.EndOfService(departures[0]));
         }
 
-        var texts = candidates.Select(c => CountdownFormatter.FormatBand(c, station, fetchFailed)).ToList();
-        return new BandText(Widest(texts.Select(t => t.Title)), Widest(texts.Select(t => t.Subtitle)));
+        return LongestOf(candidates.Select(c => CountdownFormatter.FormatBand(c, station, fetchFailed)));
+    }
+
+    /// <summary>
+    /// 見本の候補のうち、Title と Subtitle それぞれで見かけの幅が一番大きいもの（同じ幅なら先の候補）。
+    /// 切り替えのバンド（#7）では、出しうる駅すべての見本から選び、駅が切り替わっても幅が変わらないようにする。
+    /// </summary>
+    public static BandText LongestOf(IEnumerable<BandText> samples)
+    {
+        var list = samples as IReadOnlyCollection<BandText> ?? samples.ToList();
+        return new BandText(Widest(list.Select(t => t.Title)), Widest(list.Select(t => t.Subtitle)));
     }
 
     /// <summary>

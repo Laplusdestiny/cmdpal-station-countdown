@@ -83,15 +83,16 @@ Release を作らずに試す場合は、Actions の「Release」→「Run workf
 
 注意:
 
-- バージョンは csproj の `<Version>` の 4 つ目に実行番号を入れたもの（例 `0.2.0.123`）です。どのビルドが入っているかは、「駅カウントダウン」の一覧の末尾か、`install.cmd` の最後の表示でわかります
+- 表に出るバージョン（コメント、zip の名前、「駅カウントダウン」の一覧の末尾、`install.cmd` の最後の表示）は csproj の `<Version>` のまま（例 `0.3.0`）です。MSIX の中のバージョンだけ 4 つ目に実行番号を入れ（例 `0.3.0.123`）、同じ PR のビルドを何度でも入れ直せるようにしています。どのコミットのビルドかは、コメントのコミット（短い SHA）で見分けます
 - フォークからの PR と Dependabot の PR では作りません（Secrets の署名の証明書が渡らないため）
 - テストは CI（`ci.yml`）が行うので、このワークフローでは行いません
 
 ## バージョン
 
 - Release のタグ `v1.2.3` → MSIX のバージョン `1.2.3.0`。ビルドの間だけ `Package.appxmanifest` の Identity の Version を書き換える
-- PR の確認用パッケージは `1.2.3.{実行番号}`（`New-ReleasePackage.ps1 -Revision`）
-- 入っているバージョン（MSIX のバージョン）は、Command Palette の「駅カウントダウン」の一覧の末尾に出る（選ぶとコピーできる）
+- PR の確認用パッケージは、MSIX の中だけ `1.2.3.{実行番号}`（`New-ReleasePackage.ps1 -Revision`）。表に出すのは `1.2.3`
+- タグは必ず 3 つの数字（`v1.2.3`）。4 つ目は付けない
+- 入っているバージョン（MSIX のバージョンの 3 つ目まで）は、Command Palette の「駅カウントダウン」の一覧の末尾に出る（選ぶとコピーできる）
 - 更新は、利用者が新しい zip の `install.cmd` を実行するだけ（設定と時刻表は `%LOCALAPPDATA%\StationCountdown` にあり、消えない）
 
 ## 証明書の期限と作り直し
