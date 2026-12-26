@@ -60,6 +60,7 @@ Command Palette で「駅カウントダウン」を開き、末尾のコマン�
 
 設定と時刻表は `%LOCALAPPDATA%\StationCountdown\` にあり、エディタで直接編集できます（保存すると数秒で反映されます）。
 `schemas\` の JSON Schema を使うと、VS Code（YAML 拡張機能）で補完とチェックが効きます。
+`stations.yaml` に書けるキーの一覧と決まりは [`docs/stations-yaml.md`](docs/stations-yaml.md) にまとめています。
 
 `stations.yaml` の例（駅名・URL は架空のものです）:
 
