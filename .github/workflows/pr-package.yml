@@ -38,7 +38,8 @@ jobs:
         env:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
-          # csproj の <Version>（1.2.3）の 4 つ目に実行番号を入れる（1.2.3.45）。MSIX のバージョンの各部分は 65535 まで
+          # 表に出すバージョンは csproj の <Version>（1.2.3）のまま。MSIX の中のバージョンだけ 4 つ目に実行番号を入れる（1.2.3.45）。
+          # 同じバージョンの MSIX は入れ直せないことがあるため。MSIX のバージョンの各部分は 65535 まで
           $csproj = Get-Content -Raw src/StationCountdown.Extension/StationCountdown.Extension.csproj
           if ($csproj -notmatch '<Version>(\d+\.\d+\.\d+)</Version>') { throw 'StationCountdown.Extension.csproj に <Version>1.2.3</Version> の形のバージョンがありません' }
           $version = $Matches[1]
@@ -46,7 +47,6 @@ jobs:
           if ($revision -gt 65535) { throw "実行番号（$revision）が MSIX のバージョンの上限（65535）を超えました" }
           "version=$version" >> $env:GITHUB_OUTPUT
           "revision=$revision" >> $env:GITHUB_OUTPUT
-          "package=$version.$revision" >> $env:GITHUB_OUTPUT
 
       - name: Prepare signing certificate
         shell: pwsh
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         id: upload
         with:
-          name: StationCountdown-pr${{ github.event.pull_request.number }}-${{ steps.version.outputs.package }}
+          name: StationCountdown-pr${{ github.event.pull_request.number }}-${{ steps.version.outputs.version }}
           path: out/release/StationCountdown-${{ steps.version.outputs.version }}/
           if-no-files-found: error
           retention-days: 14
@@ -90,8 +90,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PACKAGE_VERSION: ${{ steps.version.outputs.package }}
-          ARTIFACT_NAME: StationCountdown-pr${{ github.event.pull_request.number }}-${{ steps.version.outputs.package }}
+          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
+          ARTIFACT_NAME: StationCountdown-pr${{ github.event.pull_request.number }}-${{ steps.version.outputs.version }}
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
