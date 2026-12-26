@@ -9,7 +9,7 @@ using YamlDotNet.RepresentationModel;
 namespace StationCountdown.Core.Config;
 
 /// <summary><c>stations.yaml</c> の読み書きと検証（spec §4.2、§6.3）。</summary>
-public static class StationsFile
+public static partial class StationsFile
 {
     public const int SchemaVersion = 1;
     public const string SchemaComment = "# yaml-language-server: $schema=./schemas/stations.schema.json";
@@ -23,18 +23,19 @@ public static class StationsFile
         if (root is null)
             return new(null, r.Errors);
 
-        r.RejectUnknownKeys(root, "schemaVersion", "settings", "stations", "dayTypeOverrides");
+        r.RejectUnknownKeys(root, "schemaVersion", "settings", "stations", "switchBands", "dayTypeOverrides");
 
         if (r.GetScalarNode(root, "schemaVersion", required: true) is { } version && version.Value != "1")
             r.Error(version, $"schemaVersion は {SchemaVersion} だけに対応しています: {version.Value}");
 
         var settings = ParseSettings(r, root);
-        var stations = ParseStations(r, root);
+        var stations = ParseStations(r, root, out var stationIds);
+        var switchBands = ParseSwitchBands(r, root, stationIds);
         var overrides = ParseOverrides(r, root);
 
         return r.HasErrors
             ? new(null, r.Errors)
-            : new(new StationsDocument(settings, stations, overrides), r.Errors);
+            : new(new StationsDocument(settings, stations, overrides) { SwitchBands = switchBands }, r.Errors);
     }
 
     /// <summary>
@@ -93,6 +94,8 @@ public static class StationsFile
             }
         }
 
+        ValidateSwitchBands(doc, Check);
+
         var seenDates = new HashSet<DateOnly>();
         foreach (var o in doc.DayTypeOverrides)
         {
@@ -142,6 +145,9 @@ public static class StationsFile
         }
         root.Add("stations", stations);
 
+        if (doc.SwitchBands.Count > 0)
+            root.Add("switchBands", SerializeSwitchBands(doc.SwitchBands));
+
         if (doc.DayTypeOverrides.Count > 0)
         {
             var overrides = new YamlSequenceNode();
@@ -173,13 +179,14 @@ public static class StationsFile
                 StationRules.DeparturesListLimitMin, StationRules.DeparturesListLimitMax) ?? defaults.DeparturesListLimit);
     }
 
-    private static List<StationConfig> ParseStations(YamlNodeReader r, YamlMappingNode root)
+    /// <param name="seenIds">stations に書かれた正しい id（その駅にほかの誤りがあっても含む）。切り替えのバンドの参照の確認に使う。</param>
+    private static List<StationConfig> ParseStations(YamlNodeReader r, YamlMappingNode root, out HashSet<string> seenIds)
     {
         var result = new List<StationConfig>();
+        seenIds = new HashSet<string>(StringComparer.Ordinal);
         if (r.GetSequence(root, "stations", required: false) is not { } seq)
             return result;
 
-        var seenIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in seq.Children)
         {
             if (item is not YamlMappingNode map)

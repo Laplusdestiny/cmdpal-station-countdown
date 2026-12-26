@@ -35,6 +35,11 @@
       "type": "array",
       "items": { "$ref": "#/$defs/station" }
     },
+    "switchBands": {
+      "description": "時間帯で表示する駅・方面を切り替えるバンド（#7）。駅ごとのバンドのあとに並ぶ",
+      "type": "array",
+      "items": { "$ref": "#/$defs/switchBand" }
+    },
     "dayTypeOverrides": {
       "description": "特定の日のダイヤ種別を上書きする",
       "type": "array",
@@ -115,6 +120,49 @@
           ]
         }
       }
+    },
+    "switchBand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "rules"],
+      "properties": {
+        "id": {
+          "description": "半角英小文字・数字と「-」。64 文字以内。switchBands の中で重複不可",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64
+        },
+        "name": { "$ref": "#/$defs/nonBlank", "description": "どの時間帯にも当てはまらず otherwise もないとき、バンドの 2 行目に出る名前" },
+        "rules": {
+          "description": "上から順に見て、最初に当てはまったルールの駅を出す",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/switchRule" }
+        },
+        "otherwise": { "type": "string", "description": "どのルールにも当てはまらないときに出す駅の id。省略すると「表示する駅なし」" }
+      }
+    },
+    "switchRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "station"],
+      "properties": {
+        "days": {
+          "description": "当てはまる曜日（祝日は holiday）。省略すると毎日",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["weekday", "saturday", "holiday"] }
+        },
+        "from": { "$ref": "#/$defs/time", "description": "この時刻から（JST。例: \"05:00\"）" },
+        "to": { "$ref": "#/$defs/time", "description": "この時刻の直前まで。from より前なら日付をまたぐ（例: from \"22:00\"、to \"02:00\"）" },
+        "station": { "type": "string", "description": "出す駅の id（stations にあるもの）" }
+      }
+    },
+    "time": {
+      "description": "HH:MM（00:00〜23:59）。引用符で囲む",
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
     }
   }
 }
